@@ -311,17 +311,19 @@ export function BunkStockTab() {
         <StatCard
           label="Stock now"
           value={bunks.length ? fmtL(stockL) : "–"}
-          sub={bunks.length ? `${pct(stockL, capacityL)}% of ${fmtL(capacityL)} · ${bunks.length} ${bunks.length === 1 ? "store" : "stores"}` : "No fuel store at this site"}
+          sub={bunks.length ? `${pct(stockL, capacityL)}% full · ${bunks.length} ${bunks.length === 1 ? "store" : "stores"}` : "No fuel store"}
+          hint={bunks.length ? `Diesel in the site's fuel stores now, of ${fmtL(capacityL)} capacity.` : "This site refuels at an outside pump."}
           onClick={() => (setReorderOnly(false), setTab("bunks"))}
           active={tab === "bunks" && !reorderOnly}
         />
-        <StatCard label="Days of cover" value={Number.isFinite(cover) ? fmtNum(cover, 1) : "–"} sub={dailyL > 0 ? `at ${fmtL(dailyL)} / day (last 7 days)` : "No issues in the last 7 days"} />
-        <StatCard label="Received" value={fmtL(receivedL)} sub={`${fmtRs(receivedRs)} · ${receipts.length} ${receipts.length === 1 ? "delivery" : "deliveries"}`} tone="success" onClick={() => goLedger("receipt")} active={tab === "ledger" && kind === "receipt"} />
-        <StatCard label="Issued" value={fmtL(issuedL)} sub={`${fmtNum(issues.length)} refuels`} onClick={() => goLedger("issue")} active={tab === "ledger" && kind === "issue"} />
+        <StatCard label="Days of cover" value={Number.isFinite(cover) ? fmtNum(cover, 1) : "–"} sub={dailyL > 0 ? `at ${fmtL(dailyL)} / day` : "No issues in 7 days"} hint="Stock now divided by the average daily issue over the last 7 days." />
+        <StatCard label="Received" value={fmtL(receivedL)} sub={`${fmtRs(receivedRs)} · ${receipts.length} ${receipts.length === 1 ? "delivery" : "deliveries"}`} hint="Diesel delivered into the fuel stores in the range." tone="success" onClick={() => goLedger("receipt")} active={tab === "ledger" && kind === "receipt"} />
+        <StatCard label="Issued" value={fmtL(issuedL)} sub={`${fmtNum(issues.length)} refuels`} hint="Diesel dispensed from the fuel stores to vehicles in the range." onClick={() => goLedger("issue")} active={tab === "ledger" && kind === "issue"} />
         <StatCard
           label="Stores to reorder"
           value={needReorder.length}
           sub={critical ? `${critical} critical` : `of ${bunks.length}`}
+          hint="Fuel stores below their reorder level. Critical = below half of it."
           tone={critical ? "danger" : needReorder.length ? "warning" : "neutral"}
           onClick={() => (setReorderOnly(true), setTab("bunks"))}
           active={tab === "bunks" && reorderOnly}
@@ -330,6 +332,7 @@ export function BunkStockTab() {
           label="Variances to review"
           value={flagged.length}
           sub={`of ${fmtNum(withSensor.length)} sensor refuels`}
+          hint="Refuels where the store meter dispensed noticeably more than the vehicle's fuel sensor saw go in (at least 5 L and 3%). Review needed: check the store register and the driver."
           tone={flagged.length ? "danger" : "neutral"}
           onClick={() => (setReconShow("flagged"), setTab("reconciliation"))}
           active={tab === "reconciliation" && reconShow === "flagged"}

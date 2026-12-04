@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { startOfDay } from "date-fns";
-import { Download, Info, UserPlus } from "lucide-react";
+import { Download, UserPlus } from "lucide-react";
 import { Pill } from "@/components/common/badges";
 import { useCanDelete } from "@/components/common/confirm-delete";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/common/filters";
@@ -33,7 +33,7 @@ const CATEGORY_LABEL: Record<PersonCategory, string> = { employee: "Employee", t
 
 /** Doc 5.3. */
 export function DriversPage() {
-  const { site, rangeText, siteText } = useFilters();
+  const { site, siteText } = useFilters();
   const people = usePeople();
   const attendance = useAttendance();
   const vehicles = useVehicles();
@@ -219,15 +219,11 @@ export function DriversPage() {
           items={kpiStatusItems(kpis, { today: true, past: false, ownWord: "fixed" })}
           ownLabel="Fixed (Ardee)"
           contractLabel="Contractual (vendor)"
+          source="From the hub's attendance device (face / card), not GPS."
           active={status}
           onPick={pickStatus}
           onAll={() => setStatus("all")}
         />
-
-        <div className="text-muted-foreground flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Attendance comes from the hub's attendance device (face / card punch), not from the vehicle's GPS. Driver attendance and vehicle tracking are separate data sources. The driver profile shows their history for {rangeText}.
-        </div>
 
         <FilterBar>
           <SearchInput value={search} onChange={setSearch} placeholder="Search name, ID, licence, plate" />

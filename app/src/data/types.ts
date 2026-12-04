@@ -62,7 +62,8 @@ export interface Vehicle {
 }
 
 export type PersonCategory = "employee" | "third_party";
-export type Shift = "general" | "A" | "B";
+/** "D": the drivers' duty, 06:00–18:00 (8 h + overtime), so the first dispatch is early. */
+export type Shift = "general" | "A" | "B" | "D";
 
 export interface Person {
   /** "EMP-0001" or "TP-0001". */

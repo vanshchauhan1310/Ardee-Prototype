@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Download, Info, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { Pill } from "@/components/common/badges";
 import { FilterBar, FilterSelect } from "@/components/common/filters";
 import { PlateText } from "@/components/common/plate";
@@ -17,8 +17,8 @@ import { csvName, downloadCsv, toCsv, type CsvColumn } from "@/lib/csv";
 import { fmtDateTime, fmtDuration, fmtKm, fmtNum, fmtWhen } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useFilters } from "@/store/filters";
-import { inRange, inSite, usePeople, useThresholds, useTrips, useVehicles } from "@/store/selectors";
-import { LOAD_LABEL, LOAD_TONE, type LoadState, type TripLoad } from "./trip-load";
+import { inRange, inSite, usePeople, useThresholds, useTrips, useVehicles, useWeighbridge } from "@/store/selectors";
+import { KIND_LABEL, KIND_TONE, loadKind, type LoadKind, type TripLoad } from "./trip-load";
 import { TripSheet } from "./trip-sheet";
 import { TRIP_STATUS_LABEL, TRIP_STATUS_TONE, tripMinutes, type TripStatus } from "./trip-utils";
 import { useTripLoads } from "./use-trip-loads";
@@ -62,7 +62,7 @@ export function TripsPage() {
   const [tab, setTab] = useState<Tab>(params.get("vehicle") ? "trips" : "vehicles");
   const [driverFilter, setDriverFilter] = useState("all");
   const [status, setStatus] = useState<"all" | TripStatus>("all");
-  const [loadFilter, setLoadFilter] = useState<"all" | LoadState>("all");
+  const [loadFilter, setLoadFilter] = useState<"all" | LoadKind>("all");
   const loads = useTripLoads();
 
   const setParam = (key: string, value: string | null) =>
@@ -92,21 +92,45 @@ export function TripsPage() {
       base
         .filter((t) => status === "all" || t.status === status)
         .map((t) => ({ t, km: kmSoFar(t, nowMs), minutes: tripMinutes(t, nowMs), driverName: t.driverId ? (personName.get(t.driverId) ?? t.driverId) : "–", load: loads.get(t.id) ?? NO_LOAD }))
-        .filter((r) => loadFilter === "all" || r.load.state === loadFilter)
+        .filter((r) => loadFilter === "all" || (loadKind(r.load) === loadFilter && r.t.status !== "cancelled"))
         .sort((a, b) => b.t.start - a.t.start),
     [base, status, nowMs, personName, loads, loadFilter],
   );
-  // Loaded / empty split of the trips run (not cancelled), before the load filter.
+  // Loaded out / loaded in / empty split of the trips run (not cancelled), before the load filter.
+  // Each trip is in one bucket only, so out + in = every loaded trip.
   const loadSplit = useMemo(() => {
-    const out = { loaded: { n: 0, km: 0 }, empty: { n: 0, km: 0 }, unknown: { n: 0, km: 0 } };
+    const out = { out: { n: 0, km: 0, kg: 0 }, in: { n: 0, km: 0, kg: 0 }, empty: { n: 0, km: 0, kg: 0 }, unknown: { n: 0, km: 0, kg: 0 } };
     for (const t of base) {
       if (t.status === "cancelled" || (status !== "all" && t.status !== status)) continue;
-      const k = (loads.get(t.id) ?? NO_LOAD).state;
+      const load = loads.get(t.id) ?? NO_LOAD;
+      const k = loadKind(load);
       out[k].n++;
       out[k].km += kmSoFar(t, nowMs);
+      out[k].kg += load.netKg ?? 0;
     }
     return out;
   }, [base, status, loads, nowMs]);
+
+  // Completed tickets in the same site and range that no trip here carries: vendor and outside trucks
+  // (they have no trips), plus any Ardee ticket not tied to a trip. Tile + this = the Overview /
+  // Weighbridge page's material out / in.
+  const wb = useWeighbridge();
+  const otherTrucks = useMemo(() => {
+    const onTrips = new Set<string>();
+    for (const t of inScope) {
+      const id = t.status !== "cancelled" ? loads.get(t.id)?.ticketId : undefined;
+      if (id) onTrips.add(id);
+    }
+    const out = { out: { n: 0, kg: 0 }, in: { n: 0, kg: 0 } };
+    for (const w of wb.weighments) {
+      if (w.status !== "completed" || onTrips.has(w.id) || !inSite(w.siteId, site) || !inRange(w.first.time, range)) continue;
+      const k = w.direction === "outward" ? "out" : "in";
+      out[k].n++;
+      out[k].kg += w.netKg ?? 0;
+    }
+    return out;
+  }, [wb.weighments, inScope, loads, site, range]);
+  const otherText = (x: { n: number; kg: number }) => `${fmtNum(x.kg / 1000, 1)} t / ${fmtNum(x.n)} (Weighbridge page)`;
 
   const count = (s: TripStatus) => base.filter((t) => t.status === s).length;
   const totalKm = shown.reduce((s, r) => s + r.km, 0);
@@ -155,7 +179,7 @@ export function TripsPage() {
     setStatus("all");
     setLoadFilter("all");
   };
-  const toggleLoad = (s: LoadState) => {
+  const toggleLoad = (s: LoadKind) => {
     setLoadFilter((cur) => (cur === s ? "all" : s));
     setTab("trips");
   };
@@ -218,7 +242,7 @@ export function TripsPage() {
           <span className="text-muted-foreground">–</span>
         ) : (
           <div title={r.load.basis}>
-            <Pill tone={LOAD_TONE[r.load.state]}>{LOAD_LABEL[r.load.state]}</Pill>
+            <Pill tone={KIND_TONE[loadKind(r.load)]}>{KIND_LABEL[loadKind(r.load)]}</Pill>
             {r.load.state === "loaded" && r.load.netKg !== undefined && <div className="text-muted-foreground mt-0.5 text-xs whitespace-nowrap tabular-nums">{fmtNum(r.load.netKg)} kg</div>}
           </div>
         ),
@@ -246,7 +270,7 @@ export function TripsPage() {
   const exportCsv = () => {
     const meta = [
       `Trips · ${siteText} · ${rangeText}`,
-      `Filters: vehicle ${vehicleFilter === "all" ? "all" : formatPlate(vehicleFilter)}; driver ${driverFilter === "all" ? "all" : (personName.get(driverFilter) ?? driverFilter)}; status ${status === "all" ? "all" : TRIP_STATUS_LABEL[status]}; load ${loadFilter === "all" ? "all" : LOAD_LABEL[loadFilter]}`,
+      `Filters: vehicle ${vehicleFilter === "all" ? "all" : formatPlate(vehicleFilter)}; driver ${driverFilter === "all" ? "all" : (personName.get(driverFilter) ?? driverFilter)}; status ${status === "all" ? "all" : TRIP_STATUS_LABEL[status]}; load ${loadFilter === "all" ? "all" : KIND_LABEL[loadFilter]}`,
       `Total: ${shown.length} trips, ${Math.round(totalKm * 10) / 10} km`,
     ];
     if (tab === "vehicles") {
@@ -279,7 +303,7 @@ export function TripsPage() {
         { header: "Max speed (km/h)", value: (r) => (r.t.status === "cancelled" ? "" : r.t.maxSpeedKmh) },
         { header: "Overspeed", value: (r) => (r.t.status !== "cancelled" && r.t.maxSpeedKmh > th.overspeedKmh ? "Yes" : "") },
         { header: "Status", value: (r) => TRIP_STATUS_LABEL[r.t.status] },
-        { header: "Load", value: (r) => (r.t.status === "cancelled" ? "" : LOAD_LABEL[r.load.state]) },
+        { header: "Load", value: (r) => (r.t.status === "cancelled" ? "" : KIND_LABEL[loadKind(r.load)]) },
         { header: "Net load (kg)", value: (r) => (r.load.state === "loaded" ? r.load.netKg : "") },
         { header: "Material", value: (r) => (r.load.state === "loaded" ? r.load.material : "") },
         { header: "Weighbridge ticket", value: (r) => r.load.ticketId },
@@ -306,43 +330,54 @@ export function TripsPage() {
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <StatCard label="Trips run" value={fmtNum(base.length - count("cancelled"))} sub={`${fmtNum(count("cancelled"))} cancelled, not counted · ${vehicleFilter !== "all" ? formatPlate(vehicleFilter) : `${new Set(base.map((t) => t.vehicleId)).size} vehicles`}`} active={status === "all" && tab === "trips"} onClick={() => (setStatus("all"), setTab("trips"))} />
-          <StatCard label="Completed" value={fmtNum(count("completed"))} tone="success" active={status === "completed"} onClick={() => toggleStatus("completed")} />
-          <StatCard label="In progress" value={fmtNum(count("in_progress"))} tone="info" active={status === "in_progress"} onClick={() => toggleStatus("in_progress")} />
-          <StatCard label="Cancelled" value={fmtNum(count("cancelled"))} active={status === "cancelled"} onClick={() => toggleStatus("cancelled")} />
+          <StatCard label="Trips run" value={fmtNum(base.length - count("cancelled"))} sub={vehicleFilter !== "all" ? formatPlate(vehicleFilter) : `${new Set(base.map((t) => t.vehicleId)).size} vehicles`} hint="Trips that started in the selected range, by GPS-fitted Ardee vehicles (the only ones that record trips). Cancelled trips aren't counted." active={status === "all" && tab === "trips"} onClick={() => (setStatus("all"), setTab("trips"))} />
+          <StatCard label="Completed" value={fmtNum(count("completed"))} hint="Reached their destination." tone="success" active={status === "completed"} onClick={() => toggleStatus("completed")} />
+          <StatCard label="In progress" value={fmtNum(count("in_progress"))} hint="On the road now; their km so far is counted." tone="info" active={status === "in_progress"} onClick={() => toggleStatus("in_progress")} />
+          <StatCard label="Cancelled" value={fmtNum(count("cancelled"))} hint="Never left: not counted in trips or km." active={status === "cancelled"} onClick={() => toggleStatus("cancelled")} />
           <StatCard
             label="Total distance"
             value={fmtKm(totalKm)}
-            sub={`${fmtNum(shown.length)} trips · ${fmtDuration(totalMin)} driving`}
+            sub={`${fmtDuration(totalMin)} driving`}
+            hint="Km driven so far: whole trips once done, the part driven for trips in progress. Sum of the rows below; equals the Overview's Distance Travelled."
             onClick={() => setTab("vehicles")}
             active={tab === "vehicles"}
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {(["loaded", "empty", "unknown"] as const).map((k) => (
-            <StatCard
-              key={k}
-              label={k === "loaded" ? "Loaded trips" : k === "empty" ? "Empty trips" : "Not weighed"}
-              value={fmtNum(loadSplit[k].n)}
-              sub={`${fmtKm(loadSplit[k].km)}${k === "unknown" ? " · no weighbridge ticket either side" : ""}`}
-              tone={k === "loaded" ? "success" : k === "empty" ? "warning" : "neutral"}
-              active={loadFilter === k}
-              onClick={() => toggleLoad(k)}
-            />
-          ))}
-        </div>
-
-        <div className="text-muted-foreground flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Load comes from the weighbridge (Units 1, 2 and 5), since trips carry no weight. A truck is weighed while parked between trips: after a loading ticket (outward) the next trip is Loaded and the one before arrived Empty; after a delivery ticket
-          (inward) the trip before arrived Loaded and the next one left Empty. Trips with no ticket either side are Not weighed. Hover a tag to see its ticket.
-        </div>
-
-        <div className="text-muted-foreground flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Trips that started in the selected range. Distance is the km driven so far: the whole trip once done, the part driven for a trip in progress. It is the sum of the rows below and matches the Overview's
-          Distance Travelled. Only GPS-fitted Ardee vehicles record trips.
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Total weight (loaded trips)"
+            value={<WeightPerTrips kg={loadSplit.out.kg + loadSplit.in.kg} trips={loadSplit.out.n + loadSplit.in.n} />}
+            sub={fmtKm(loadSplit.out.km + loadSplit.in.km)}
+            hint={`Loaded out + loaded in, from weighbridge tickets at Units 1, 2 and 5. Ardee GPS trucks only. Vendor & outside trucks: ${otherText({ n: otherTrucks.out.n + otherTrucks.in.n, kg: otherTrucks.out.kg + otherTrucks.in.kg })}.`}
+          />
+          <StatCard
+            label="Products dispatched (loaded out)"
+            value={<WeightPerTrips kg={loadSplit.out.kg} trips={loadSplit.out.n} />}
+            sub={fmtKm(loadSplit.out.km)}
+            hint={`Ardee GPS trucks that left a hub loaded. Vendor & outside trucks: ${otherText(otherTrucks.out)}.`}
+            tone="success"
+            active={loadFilter === "out"}
+            onClick={() => toggleLoad("out")}
+          />
+          <StatCard
+            label="Material received (loaded in)"
+            value={<WeightPerTrips kg={loadSplit.in.kg} trips={loadSplit.in.n} />}
+            sub={fmtKm(loadSplit.in.km)}
+            hint={`Ardee GPS trucks that arrived loaded and were unloaded. Vendor & outside trucks: ${otherText(otherTrucks.in)}.`}
+            tone="info"
+            active={loadFilter === "in"}
+            onClick={() => toggleLoad("in")}
+          />
+          <StatCard
+            label="Empty runs"
+            value={fmtNum(loadSplit.empty.n)}
+            sub={fmtKm(loadSplit.empty.km)}
+            hint={`Trips at a weighbridge unit with no loading or unloading ticket: going to collect, or back after a delivery. ${fmtNum(loadSplit.unknown.n)} ${loadSplit.unknown.n === 1 ? "trip" : "trips"} elsewhere (or still on the way) are Not weighed.`}
+            tone="warning"
+            active={loadFilter === "empty"}
+            onClick={() => toggleLoad("empty")}
+          />
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
@@ -371,7 +406,8 @@ export function TripsPage() {
                 onChange={setLoadFilter}
                 options={[
                   { value: "all", label: "All" },
-                  { value: "loaded", label: "Loaded" },
+                  { value: "out", label: "Loaded out" },
+                  { value: "in", label: "Loaded in" },
                   { value: "empty", label: "Empty" },
                   { value: "unknown", label: "Not weighed" },
                 ]}
@@ -398,6 +434,19 @@ export function TripsPage() {
         </Tabs>
       </div>
       <TripSheet tripId={openTrip} onClose={() => setParam("trip", null)} />
+    </>
+  );
+}
+
+/** "37.6 t / 6 trips" */
+function WeightPerTrips({ kg, trips }: { kg: number; trips: number }) {
+  return (
+    <>
+      {fmtNum(kg / 1000, 1)} t
+      <span className="text-muted-foreground text-base font-medium">
+        {" "}
+        / {fmtNum(trips)} {trips === 1 ? "trip" : "trips"}
+      </span>
     </>
   );
 }

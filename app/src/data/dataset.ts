@@ -19,13 +19,15 @@ export interface Dataset {
 
 export function buildDataset(now: Date = new Date()): Dataset {
   const master = buildMaster();
-  const trips = buildTrips(master.vehicles, now);
+  // Trips follow the drivers' attendance: a vehicle runs while its driver is on duty.
+  const attendance = buildAttendance(master.people, now);
+  const trips = buildTrips(master.vehicles, attendance, now);
   return {
     generatedAt: now.getTime(),
     todayStart: startOfDay(now).getTime(),
     master,
     trips,
-    attendance: buildAttendance(master.people, now),
+    attendance,
     fuel: buildFuel(master.vehicles, trips, now),
     weighbridge: buildWeighbridge(master.vehicles, trips, now),
   };

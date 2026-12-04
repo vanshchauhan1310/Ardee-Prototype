@@ -270,11 +270,11 @@ export function StockTab() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard label="Stock value now" value={fmtRs(stockValue)} sub={`${rows.filter((r) => r.qty > 0).length} ${L.itemNoun} × hub lines in stock`} active={tab === "stock" && status === "all"} onClick={() => filterBy("stock", "all", kind)} />
-        <StatCard label="Below minimum" value={low} sub={`${L.itemNoun} × hub lines`} tone={low ? "warning" : "neutral"} active={tab === "stock" && status === "low"} onClick={() => filterBy("stock", "low", kind)} />
-        <StatCard label="Out of stock" value={out} sub={`${L.itemNoun} × hub lines`} tone={out ? "danger" : "neutral"} active={tab === "stock" && status === "out"} onClick={() => filterBy("stock", "out", kind)} />
-        <StatCard label="Issues" value={fmtNum(issues.length)} sub={`${fmtRs(issueSpend)} ${L.issuedWord}`} tone="info" active={tab === "movements" && kind === "issue"} onClick={() => filterBy("movements", status, "issue")} />
-        <StatCard label="Receipts" value={fmtNum(receipts.length)} sub={`${fmtRs(receiptValue)} received`} tone="success" active={tab === "movements" && kind === "receipt"} onClick={() => filterBy("movements", status, "receipt")} />
+        <StatCard label="Stock value now" value={fmtRs(stockValue)} sub={`${rows.filter((r) => r.qty > 0).length} lines in stock`} hint={`Value of ${L.itemNoun} stock on hand at the hubs, at unit cost. A line is one ${L.itemNoun} at one hub.`} active={tab === "stock" && status === "all"} onClick={() => filterBy("stock", "all", kind)} />
+        <StatCard label="Below minimum" value={low} hint={`${L.itemNoun} × hub lines with some stock, but less than the ${L.itemNoun}'s minimum.`} tone={low ? "warning" : "neutral"} active={tab === "stock" && status === "low"} onClick={() => filterBy("stock", "low", kind)} />
+        <StatCard label="Out of stock" value={out} hint={`${L.itemNoun} × hub lines with nothing on hand.`} tone={out ? "danger" : "neutral"} active={tab === "stock" && status === "out"} onClick={() => filterBy("stock", "out", kind)} />
+        <StatCard label="Issues" value={fmtNum(issues.length)} sub={`${fmtRs(issueSpend)} ${L.issuedWord}`} hint="Stock issued out of the hubs in the range, valued at unit cost." tone="info" active={tab === "movements" && kind === "issue"} onClick={() => filterBy("movements", status, "issue")} />
+        <StatCard label="Receipts" value={fmtNum(receipts.length)} sub={`${fmtRs(receiptValue)} received`} hint="Stock received into the hubs in the range, valued at unit cost." tone="success" active={tab === "movements" && kind === "receipt"} onClick={() => filterBy("movements", status, "receipt")} />
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>

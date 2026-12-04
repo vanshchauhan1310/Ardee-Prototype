@@ -90,10 +90,10 @@ function OrgChart() {
 
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatCard label="People" value={visible.length} sub={`${visible.filter((p) => p.category === "employee").length} employees · ${visible.filter((p) => p.category === "third_party").length} third party · head office not counted`} />
-          <StatCard label="Present today" value={presentToday} tone="success" sub="checked in or checked out" />
-          <StatCard label="Not present" value={visible.length - presentToday} sub="not in yet, absent, leave or off" />
-          <StatCard label="Hub in-charges" value={inCharges.length} sub="most senior at each hub" />
+          <StatCard label="People" value={visible.length} sub={`${visible.filter((p) => p.category === "employee").length} employees · ${visible.filter((p) => p.category === "third_party").length} third party`} hint="Hub people you can see. Head office isn't counted: it has no attendance device." />
+          <StatCard label="Present today" value={presentToday} tone="success" hint="Checked in or checked out today." />
+          <StatCard label="Not present" value={visible.length - presentToday} hint="Not in yet, absent, on leave or weekly off." />
+          <StatCard label="Hub in-charges" value={inCharges.length} hint="The most senior person at each hub." />
         </div>
 
         <div className="relative flex flex-wrap items-center gap-2">

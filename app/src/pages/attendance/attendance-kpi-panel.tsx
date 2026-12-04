@@ -37,6 +37,7 @@ export function AttendanceKpiPanel({
   ownLabel = "Own",
   contractLabel = "Contractual",
   unit = "people",
+  source,
   active,
   onPick,
   onAll,
@@ -49,6 +50,8 @@ export function AttendanceKpiPanel({
   contractLabel?: string;
   /** "people" or "person-days", for the rostered line. */
   unit?: string;
+  /** Where the punches come from; added to the Present definition. */
+  source?: string;
   active?: KpiKey | "present" | "all";
   onPick: (key: KpiKey) => void;
   /** Clicking Total / Rostered: clear the filter. */
@@ -80,7 +83,7 @@ export function AttendanceKpiPanel({
           </div>
           <Split own={own} contract={contract} a={k.rosteredSplit.own} b={k.rosteredSplit.contract} />
         </Box>
-        <Box label="Present" info="Turned up: in, out, full day or a missed punch. % = present ÷ rostered.">
+        <Box label="Present" info={`Turned up: in, out, full day or a missed punch. % = present ÷ rostered.${source ? ` ${source}` : ""}`}>
           <Big className="text-status-success">{fmtNum(k.present)}</Big>
           <Split own={own} contract={contract} a={k.presentSplit.own} b={k.presentSplit.contract} pctA={k.ownUtilisationPct} pctB={k.contractUtilisationPct} />
         </Box>

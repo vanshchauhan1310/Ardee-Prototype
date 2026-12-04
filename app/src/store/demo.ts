@@ -18,8 +18,10 @@ import type {
 
 /*
  * The one shared state (doc section 7). `dataset` is generated at load and on
- * Reset demo data; it isn't saved. Everything people do during the demo is
- * the overlay below, saved in localStorage so a refresh keeps it. Pages read
+ * Reset demo data; it isn't saved, but the moment it was generated for
+ * (`dataAt`) is, so a refresh rebuilds exactly the same data (same times, same
+ * km) instead of moving everything to the new "now". Everything people do
+ * during the demo is the overlay below, saved in localStorage so a refresh keeps it. Pages read
  * through the hooks in `store/selectors.ts`, never from here directly.
  */
 
@@ -73,6 +75,8 @@ const EMPTY_OVERLAY: DemoOverlay = {
 };
 
 interface DemoState extends DemoOverlay {
+  /** The moment `dataset` was generated for; saved, so a refresh gives the same data. */
+  dataAt: number;
   dataset: Dataset;
   setSignalStatus: (id: string, status: SignalStatus, by: string, note?: string) => void;
   correctDetectionPlate: (detectionId: string, plate: string) => void;
@@ -110,11 +114,30 @@ const CAPACITY: Record<VehicleCategory, number> = {
   Crane: 0,
 };
 
+const STORAGE_KEY = "ardee-prototype-demo";
+/** A refresh reuses the saved moment for this long (same day only); after that the data is made for now. */
+const REUSE_FOR_MS = 3 * 60 * 60_000;
+
+/** The saved generation moment if it is still fresh, else now. Read before the store is made, so the data is built once. */
+function initialDataAt(): number {
+  const now = Date.now();
+  try {
+    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY);
+    const at = raw ? (JSON.parse(raw) as { state?: { dataAt?: unknown } })?.state?.dataAt : undefined;
+    if (typeof at === "number" && at <= now && now - at < REUSE_FOR_MS && new Date(at).toDateString() === new Date(now).toDateString()) return at;
+  } catch {
+    // No storage (private window, blocked site data): make it for now.
+  }
+  return now;
+}
+const DATA_AT = initialDataAt();
+
 export const useDemo = create<DemoState>()(
   persist(
     (set, get) => ({
       ...EMPTY_OVERLAY,
-      dataset: buildDataset(),
+      dataAt: DATA_AT,
+      dataset: buildDataset(new Date(DATA_AT)),
       setSignalStatus: (id, status, by, note) =>
         set((s) => ({
           signalActions: { ...s.signalActions, [id]: [...(s.signalActions[id] ?? []), { at: Date.now(), status, by, note: note?.trim() || undefined }] },
@@ -219,13 +242,17 @@ export const useDemo = create<DemoState>()(
           };
         }),
       setThresholds: (thresholds) => set({ thresholds }),
-      resetDemo: () => set({ ...EMPTY_OVERLAY, dataset: buildDataset(new Date()) }),
+      resetDemo: () => {
+        const now = Date.now();
+        set({ ...EMPTY_OVERLAY, dataAt: now, dataset: buildDataset(new Date(now)) });
+      },
     }),
     {
-      name: "ardee-prototype-demo",
+      name: STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s): DemoOverlay => ({
+      partialize: (s): DemoOverlay & { dataAt: number } => ({
+        dataAt: s.dataAt,
         signalActions: s.signalActions,
         liveDetections: s.liveDetections,
         liveWeighments: s.liveWeighments,
@@ -244,7 +271,8 @@ export const useDemo = create<DemoState>()(
         visitors: s.visitors,
         thresholds: s.thresholds,
       }),
-      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<DemoOverlay>), thresholds: { ...DEFAULT_THRESHOLDS, ...(persisted as Partial<DemoOverlay>)?.thresholds } }),
+      // `dataAt` always comes from the store (initialDataAt already chose the saved one or now).
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<DemoOverlay>), dataAt: current.dataAt, dataset: current.dataset, thresholds: { ...DEFAULT_THRESHOLDS, ...(persisted as Partial<DemoOverlay>)?.thresholds } }),
     },
   ),
 );

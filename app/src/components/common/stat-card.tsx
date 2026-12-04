@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "high" | "danger";
@@ -12,7 +13,7 @@ const TONE_TEXT: Record<Tone, string> = {
   danger: "text-status-danger",
 };
 
-/** A KPI tile. Clickable when `onClick` is given (it then filters the page). */
+/** A KPI tile. Clickable when `onClick` is given (it then filters the page). `hint`: a short definition, shown on hover. */
 export function StatCard({
   label,
   value,
@@ -21,6 +22,7 @@ export function StatCard({
   icon,
   active,
   onClick,
+  hint,
 }: {
   label: string;
   value: ReactNode;
@@ -29,6 +31,7 @@ export function StatCard({
   icon?: ReactNode;
   active?: boolean;
   onClick?: () => void;
+  hint?: ReactNode;
 }) {
   const body = (
     <>
@@ -46,11 +49,20 @@ export function StatCard({
     onClick && "hover:border-ring/60 cursor-pointer transition-colors",
     active && "border-ring ring-ring/30 ring-2",
   );
-  return onClick ? (
+  const card = onClick ? (
     <button type="button" className={cls} onClick={onClick} aria-pressed={active}>
       {body}
     </button>
   ) : (
     <div className={cls}>{body}</div>
+  );
+  if (!hint) return card;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{card}</TooltipTrigger>
+      <TooltipContent side="top" className="max-w-64 text-xs">
+        {hint}
+      </TooltipContent>
+    </Tooltip>
   );
 }

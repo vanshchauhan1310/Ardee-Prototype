@@ -67,12 +67,12 @@ function HubList() {
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <StatCard label="Configured hubs" value={hubs.length} sub={site === "all" ? "all sites" : siteText} />
-          <StatCard label="Active" value={active} tone="success" />
-          <StatCard label="Inactive" value={hubs.length - active} />
-          <StatCard label="Attendance devices online" value={`${devicesOnline} / ${hubs.length}`} tone={devicesOnline < hubs.length ? "warning" : "success"} sub={devicesOnline < hubs.length ? "an offline device doesn't make the hub inactive" : undefined} />
-          <StatCard label="Vehicles assigned" value={sum((h) => h.vehicles.length)} sub={`${sum((h) => h.fitted)} fitted · ${sum((h) => h.notFitted)} not fitted · ${sum((h) => h.vendor)} vendor`} />
-          <StatCard label="People rostered today" value={sum((h) => h.rostered)} sub={`of ${sum((h) => h.people.length)} registered`} />
+          <StatCard label="Configured hubs" value={hubs.length} sub={site === "all" ? "all sites" : siteText} hint="Hubs set up in the site master, within the site filter." />
+          <StatCard label="Active" value={active} tone="success" hint="Hubs in operation. An offline attendance device doesn't make a hub inactive." />
+          <StatCard label="Inactive" value={hubs.length - active} hint="Configured hubs not in operation." />
+          <StatCard label="Attendance devices online" value={`${devicesOnline} / ${hubs.length}`} tone={devicesOnline < hubs.length ? "warning" : "success"} hint="Hubs whose attendance device is reporting. Today's attendance comes from these devices." />
+          <StatCard label="Vehicles assigned" value={sum((h) => h.vehicles.length)} sub={`${sum((h) => h.fitted)} fitted · ${sum((h) => h.notFitted)} not fitted · ${sum((h) => h.vendor)} vendor`} hint="Vehicles counted by home hub." />
+          <StatCard label="People rostered today" value={sum((h) => h.rostered)} sub={`of ${sum((h) => h.people.length)} registered`} hint="People due at work today (not on leave or weekly off), from each hub's attendance device." />
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

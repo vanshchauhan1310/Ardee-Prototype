@@ -59,7 +59,7 @@ interface DeviceRow {
   pending: number;
 }
 
-const SHIFTS: readonly Shift[] = ["general", "A", "B"];
+const SHIFTS: readonly Shift[] = ["general", "A", "B", "D"];
 
 /** Attendance. Old profile links (/attendance/people/:id) move to /people/:id. */
 export function AttendancePage() {

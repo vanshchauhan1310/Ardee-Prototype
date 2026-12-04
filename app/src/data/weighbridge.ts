@@ -1,6 +1,7 @@
 import type { Thresholds } from "@/config/thresholds";
 import { SITES, type SiteId } from "@/config/sites";
 import { anprCameraId } from "./master";
+import { hubPlace } from "./places";
 import { isOneCharMisread, misread, normalizePlate, suggestPlate } from "./plates";
 import { chance, float, int, pick, rng, shuffle, type Rng } from "./random";
 import { DAY, HOUR, MINUTE, atHour, dayKey, historyDayStarts, todayEventWindow } from "./time";
@@ -95,18 +96,37 @@ interface Visit {
   vehicle?: Vehicle;
   first: number;
   second?: number;
+  /** Ardee's own trucks: set by where in the stop they're weighed. Others: random. */
+  outward?: boolean;
 }
 
-function parkedGaps(trips: readonly Trip[], day: number, until: number): [number, number][] {
-  const gaps: [number, number][] = [];
-  let t = atHour(day, 6.5);
+/**
+ * Times the truck is parked at its hub (`hubLabel`), where the weighbridge is.
+ * A gap counts only if the trip before it ended at the hub (or the day starts
+ * there) and the trip after it leaves from the hub: a truck parked at a
+ * customer or another unit can't be on this weighbridge.
+ */
+function parkedGaps(allTrips: readonly Trip[], day: number, until: number, hubLabel: string): [number, number, boolean, boolean][] {
+  // A cancelled trip never left: the truck stays parked through it.
+  const trips = allTrips.filter((t) => t.status !== "cancelled");
+  // [from, to, a trip arrived at the start of the gap, a trip leaves at the end of it]
+  const gaps: [number, number, boolean, boolean][] = [];
+  let arrived = false;
+  // From 05:00: the first dispatch of the day is loaded before the 06:00 shift starts.
+  let t = atHour(day, 5);
+  // A truck that doesn't move that day isn't loaded or unloaded either.
+  if (!trips.length) return gaps;
+  let atHub = trips[0].from.label === hubLabel;
   const end = Math.min(atHour(day, 21), until);
   for (const trip of trips) {
-    if (trip.start > t) gaps.push([t, Math.min(trip.start - 10 * MINUTE, end)]);
+    if (trip.start > t && atHub && trip.from.label === hubLabel) gaps.push([t, Math.min(trip.start - 10 * MINUTE, end), arrived, trip.start - 10 * MINUTE <= end]);
     t = Math.max(t, trip.end + 10 * MINUTE);
+    atHub = trip.to.label === hubLabel;
+    arrived = atHub;
   }
-  if (t < end) gaps.push([t, end]);
-  return gaps.filter(([a, b]) => b - a >= 60 * MINUTE);
+  if (t < end && atHub) gaps.push([t, end, arrived, false]);
+  // Long enough to load or unload, or (today) a truck that is parked at the hub right now.
+  return gaps.filter(([a, b]) => b - a >= 30 * MINUTE || (b === until && b - a >= 15 * MINUTE));
 }
 
 export function buildWeighbridge(vehicles: readonly Vehicle[], trips: readonly Trip[], now: Date): WeighbridgeData {
@@ -151,15 +171,53 @@ export function buildWeighbridge(vehicles: readonly Vehicle[], trips: readonly T
       // Ardee's own vehicles: only while parked between their trips, possibly more than once a day.
       const reserved = (v: Vehicle) => isToday && LIVE_DEMO_PLATES.has(v.id);
       const own = shuffle(r, vehicles.filter((v) => v.ownership === "ardee" && v.fitment === "fitted" && v.homeSiteId === siteId && WEIGHABLE.includes(v.category) && !reserved(v)));
-      for (const v of own) {
-        const dayTrips = (tripsBy.get(v.id) ?? []).filter((t) => t.start >= day && t.start < day + DAY);
-        for (const [a, b] of parkedGaps(dayTrips, day, until).filter(([x]) => x >= dayFrom - HOUR)) {
-          if (visits.length >= Math.round(target * 0.5)) break;
-          if (!chance(r, 0.75)) continue;
-          const first = a + int(r, 5, 12) * MINUTE;
-          const room = (b - first) / MINUTE - 10;
-          if (room < 25) continue;
-          visits.push({ plate: v.id, vehicle: v, first, second: first + int(r, 25, Math.min(120, room)) * MINUTE });
+      // Every stop of every truck, shuffled: taking them truck by truck in time order would fill the
+      // day's share with morning stops (always loading), and leave no unloading.
+      const stops = shuffle(
+        r,
+        own.flatMap((v) => {
+          const dayTrips = (tripsBy.get(v.id) ?? []).filter((t) => t.start >= day && t.start < day + DAY);
+          return parkedGaps(dayTrips, day, until, hubPlace(siteId).label)
+            .filter(([x]) => x >= dayFrom - 2 * HOUR)
+            .map((g) => ({ v, g }));
+        }),
+      );
+      {
+        for (const {
+          v,
+          g: [a, b, arrived, leaves],
+        } of stops) {
+          if (visits.length >= Math.round(target * 0.7)) break;
+          // Today every hub stop is weighed: the short window needs them to keep outside trucks few.
+          if (!isToday && !chance(r, 0.9)) continue;
+          // The weighing matches the stop. Loading (outward) just before the truck leaves: the next
+          // trip is a dispatch. Unloading (inward) just after it arrives: the trip in was a receipt.
+          // A plant dispatches more than it receives; the rest of the trips run empty.
+          // Today (a short window) every departure is loaded, to keep outside trucks a small share.
+          const wantOut = leaves && (isToday || chance(r, 0.65));
+          const wantIn = arrived && chance(r, 0.5);
+          let busyUntil = a;
+          if (wantIn) {
+            const first = a + int(r, 5, 12) * MINUTE;
+            if (isToday && b === until && first <= until) {
+              // Parked at the hub now: being unloaded (the second weight may still be to come).
+              visits.push({ plate: v.id, vehicle: v, first, second: first + int(r, 20, 60) * MINUTE, outward: false });
+              continue;
+            }
+            const room = (b - first) / MINUTE - (wantOut ? 35 : 10);
+            if (room >= 15) {
+              const second = first + int(r, 15, Math.min(wantOut ? 60 : 120, room)) * MINUTE;
+              visits.push({ plate: v.id, vehicle: v, first, second, outward: false });
+              busyUntil = second;
+            }
+          }
+          if (wantOut) {
+            const second = b - int(r, 5, 20) * MINUTE;
+            const room = (second - busyUntil) / MINUTE - 5;
+            if (room < 15) continue;
+            const dur = int(r, 15, Math.min(90, room)) * MINUTE;
+            visits.push({ plate: v.id, vehicle: v, first: second - dur, second, outward: true });
+          }
         }
       }
 
@@ -169,7 +227,7 @@ export function buildWeighbridge(vehicles: readonly Vehicle[], trips: readonly T
         r,
         vehicles.filter((x) => x.ownership === "vendor" && WEIGHABLE.includes(x.category) && SITES.find((s) => s.id === x.homeSiteId)?.region === region && !reserved(x)),
       );
-      for (let round = 0; round < 5 && visits.length < registeredTarget; round++) {
+      for (let round = 0; round < 12 && visits.length < registeredTarget; round++) {
         for (const v of vendorsHere) {
           if (visits.length >= registeredTarget) break;
           if (round === 0 && !chance(r, 0.85)) continue;
@@ -205,7 +263,8 @@ export function buildWeighbridge(vehicles: readonly Vehicle[], trips: readonly T
         const id = ticketId(siteId, day, i + 1);
         const second = visit.second !== undefined && visit.second <= nowMs ? visit.second : undefined;
         const wr = rng(`ardee:wb:w:${id}`);
-        const outward = chance(wr, 0.7);
+        const coin = chance(wr, 0.7);
+        const outward = visit.outward ?? coin;
         const cat = visit.vehicle?.category ?? pick(wr, ["Truck", "Truck", "Tipper", "Trailer"]);
         const spec = visit.vehicle ?? { tareKg: GENERIC[cat].tareKg * float(wr, 0.96, 1.04), capacityKg: GENERIC[cat].capacityKg };
         const tare = spec.tareKg * (chance(wr, 0.015) ? float(wr, 1.06, 1.1) : 1 + float(wr, -0.02, 0.02));

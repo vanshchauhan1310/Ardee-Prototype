@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { Pill } from "@/components/common/badges";
 import { useCanDelete } from "@/components/common/confirm-delete";
 import { DeleteTripDialog } from "./delete-trip-dialog";
-import { LOAD_LABEL, LOAD_TONE } from "./trip-load";
+import { KIND_LABEL, KIND_TONE, loadKind } from "./trip-load";
 import { useTripLoads } from "./use-trip-loads";
 import { PlateText } from "@/components/common/plate";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -131,7 +131,7 @@ function Body({ tripId, onClose }: { tripId: string; onClose: () => void }) {
               label="Load"
               value={
                 <span className="flex flex-wrap items-center gap-2">
-                  <Pill tone={LOAD_TONE[load.state]}>{LOAD_LABEL[load.state]}</Pill>
+                  <Pill tone={KIND_TONE[loadKind(load)]}>{KIND_LABEL[loadKind(load)]}</Pill>
                   {load.state === "loaded" && load.netKg !== undefined && <span className="tabular-nums">{load.netKg.toLocaleString("en-IN")} kg</span>}
                 </span>
               }

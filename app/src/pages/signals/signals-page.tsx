@@ -167,6 +167,7 @@ export function SignalsPage() {
               label={`${SEVERITY_LABEL[sev]} · needs action`}
               value={bySeverity[sev]}
               tone={bySeverity[sev] > 0 ? SEVERITY_TILE_TONE[sev] : "neutral"}
+              hint={`${SEVERITY_LABEL[sev]} signals open or acknowledged, in the range plus ongoing ones.`}
               active={severity === sev}
               onClick={() => {
                 setSeverity(severity === sev ? "all" : sev);
@@ -174,11 +175,11 @@ export function SignalsPage() {
               }}
             />
           ))}
-          <StatCard label="Open" value={scoped.filter((s) => s.status === "open").length} sub="not looked at yet" active={status === "open"} onClick={() => setStatus(status === "open" ? "active" : "open")} />
+          <StatCard label="Open" value={scoped.filter((s) => s.status === "open").length} hint="Signals no one has looked at yet." active={status === "open"} onClick={() => setStatus(status === "open" ? "active" : "open")} />
           <StatCard
             label="Acknowledged"
             value={scoped.filter((s) => s.status === "acknowledged").length}
-            sub="being looked at"
+            hint="Signals someone is looking at, not yet resolved."
             active={status === "acknowledged"}
             onClick={() => setStatus(status === "acknowledged" ? "active" : "acknowledged")}
           />

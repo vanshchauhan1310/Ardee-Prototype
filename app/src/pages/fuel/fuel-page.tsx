@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { startOfDay } from "date-fns";
-import { Download, Info } from "lucide-react";
+import { Download } from "lucide-react";
 import { Pill, SignalStatusBadge } from "@/components/common/badges";
 import { FilterBar, FilterSelect } from "@/components/common/filters";
 import { PlateText } from "@/components/common/plate";
@@ -269,19 +269,14 @@ export function FuelPage() {
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-          <StatCard label="Fuel sensors" value={withSensor.length} sub="fitted" />
-          <StatCard label="Sensors online" value={online} tone="success" />
-          <StatCard label="Sensors offline" value={withSensor.length - online} tone={withSensor.length - online > 0 ? "danger" : "neutral"} />
-          <StatCard label="No fuel sensor" value={noSensor.length} sub={`of ${inScope.length} vehicles`} />
-          <StatCard label="Refuels" value={sum("refuel").length} sub={fmtL(sum("refuel").reduce((s, e) => s + e.amountL, 0))} tone="success" active={type === "refuel" && tab === "events"} onClick={() => (setType("refuel"), setTab("events"))} />
-          <StatCard label="Drops to review" value={sum("drop").length} sub={fmtL(sum("drop").reduce((s, e) => s + e.amountL, 0))} tone={sum("drop").length ? "danger" : "neutral"} active={type === "drop" && tab === "events"} onClick={() => (setType("drop"), setTab("events"))} />
-          <StatCard label="Low fuel" value={sum("low_fuel").length} tone={sum("low_fuel").length ? "warning" : "neutral"} active={type === "low_fuel" && tab === "events"} onClick={() => (setType("low_fuel"), setTab("events"))} />
-          <StatCard label="Consumed" value={fmtL(totalConsumed)} sub={totalKm > 0 ? `${fmtNum((totalConsumed / totalKm) * 100, 1)} L / 100 km` : "–"} onClick={() => setTab("consumption")} active={tab === "consumption"} />
-        </div>
-
-        <div className="text-muted-foreground flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          A fuel drop is flagged for review. It is not confirmed until someone checks with the driver and the fuel register. Sample sensor readings.
+          <StatCard label="Fuel sensors" value={withSensor.length} hint="Vehicles in the site filter with a fuel sensor fitted." />
+          <StatCard label="Sensors online" value={online} hint="Fuel sensors reporting right now." tone="success" />
+          <StatCard label="Sensors offline" value={withSensor.length - online} hint="Fuel sensors not reporting right now." tone={withSensor.length - online > 0 ? "danger" : "neutral"} />
+          <StatCard label="No fuel sensor" value={noSensor.length} sub={`of ${inScope.length} vehicles`} hint="Vehicles in the site filter with no fuel sensor. Their fuel use is not tracked here." />
+          <StatCard label="Refuels" value={sum("refuel").length} sub={fmtL(sum("refuel").reduce((s, e) => s + e.amountL, 0))} hint="Refuels the fuel sensors saw in the range. Sample sensor readings." tone="success" active={type === "refuel" && tab === "events"} onClick={() => (setType("refuel"), setTab("events"))} />
+          <StatCard label="Drops to review" value={sum("drop").length} sub={fmtL(sum("drop").reduce((s, e) => s + e.amountL, 0))} hint="Sudden falls in tank level in the range, flagged as review needed. Not confirmed until checked with the driver and the fuel register." tone={sum("drop").length ? "danger" : "neutral"} active={type === "drop" && tab === "events"} onClick={() => (setType("drop"), setTab("events"))} />
+          <StatCard label="Low fuel" value={sum("low_fuel").length} hint="Low-fuel alerts in the range." tone={sum("low_fuel").length ? "warning" : "neutral"} active={type === "low_fuel" && tab === "events"} onClick={() => (setType("low_fuel"), setTab("events"))} />
+          <StatCard label="Consumed" value={fmtL(totalConsumed)} sub={totalKm > 0 ? `${fmtNum((totalConsumed / totalKm) * 100, 1)} L / 100 km` : "–"} hint="Fuel used by the fuel-sensor vehicles over the range's days. Same as Fuel Consumed on the Overview." onClick={() => setTab("consumption")} active={tab === "consumption"} />
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>

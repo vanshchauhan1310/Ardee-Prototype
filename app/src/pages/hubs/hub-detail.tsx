@@ -132,13 +132,13 @@ function Detail({ siteId, back }: { siteId: SiteId; back: ReactNode }) {
 
         <Section title="Attendance today" action={<Link className="text-sm underline underline-offset-2" to={attLink}>Open in Attendance</Link>}>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-            <StatCard label="Registered" value={h.people.length} sub={`${h.employees} employees · ${h.thirdParty} third party`} />
-            <StatCard label="Rostered" value={h.rostered} />
-            <StatCard label="Checked in" value={h.checkedIn} tone="info" />
-            <StatCard label="Checked out" value={h.checkedOut} tone="success" />
-            <StatCard label="Yet to check in" value={h.yetToCheckIn} />
-            <StatCard label="Absent" value={h.absent} tone={h.absent ? "danger" : "neutral"} />
-            <StatCard label="Leave / weekly off" value={leaveOff} />
+            <StatCard label="Registered" value={h.people.length} sub={`${h.employees} employees · ${h.thirdParty} third party`} hint="People registered at this hub." />
+            <StatCard label="Rostered" value={h.rostered} hint="Due at work today: everyone not on leave or weekly off." />
+            <StatCard label="Checked in" value={h.checkedIn} tone="info" hint="Checked in today, not yet checked out." />
+            <StatCard label="Checked out" value={h.checkedOut} tone="success" hint="Checked in and checked out today." />
+            <StatCard label="Yet to check in" value={h.yetToCheckIn} hint="Rostered but not checked in yet." />
+            <StatCard label="Absent" value={h.absent} tone={h.absent ? "danger" : "neutral"} hint="Rostered and marked absent today." />
+            <StatCard label="Leave / weekly off" value={leaveOff} hint="On leave or weekly off today, so not rostered." />
           </div>
           <p className="text-muted-foreground mt-2 text-xs">
             {h.checkedIn} checked in + {h.checkedOut} checked out + {h.yetToCheckIn} yet to check in + {h.absent} absent = {h.rostered} rostered.
@@ -148,14 +148,14 @@ function Detail({ siteId, back }: { siteId: SiteId; back: ReactNode }) {
 
         <Section title="Vehicles" action={<span className="text-muted-foreground text-xs">by home hub, status now</span>}>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-            <StatCard label="Assigned" value={h.vehicles.length} />
-            <StatCard label="GPS fitted" value={h.fitted} />
-            <StatCard label="Not fitted" value={h.notFitted} />
-            <StatCard label="Vendor" value={h.vendor} />
-            <StatCard label="Moving" value={h.byStatus.moving} tone="success" />
-            <StatCard label="Stopped / idle" value={h.byStatus.stopped + h.byStatus.idle} tone="warning" sub={`${h.byStatus.stopped} stopped · ${h.byStatus.idle} idle`} />
-            <StatCard label="Offline" value={h.byStatus.offline} tone={h.byStatus.offline ? "danger" : "neutral"} />
-            <StatCard label="No GPS" value={h.byStatus.no_gps} />
+            <StatCard label="Assigned" value={h.vehicles.length} hint="Vehicles with this hub as their home hub." />
+            <StatCard label="GPS fitted" value={h.fitted} hint="Ardee vehicles with a GPS tracker." />
+            <StatCard label="Not fitted" value={h.notFitted} hint="Ardee vehicles with no GPS device." />
+            <StatCard label="Vendor" value={h.vendor} hint="Third-party vehicles; GPS doesn't apply." />
+            <StatCard label="Moving" value={h.byStatus.moving} tone="success" hint="GPS-fitted vehicles driving right now." />
+            <StatCard label="Stopped / idle" value={h.byStatus.stopped + h.byStatus.idle} tone="warning" sub={`${h.byStatus.stopped} stopped · ${h.byStatus.idle} idle`} hint="Online but not moving. Idle = engine on." />
+            <StatCard label="Offline" value={h.byStatus.offline} tone={h.byStatus.offline ? "danger" : "neutral"} hint="GPS-fitted vehicles not reporting right now." />
+            <StatCard label="No GPS" value={h.byStatus.no_gps} hint="Not fitted or vendor vehicles: no live position." />
           </div>
           <div className="mt-3">
             <SimpleTable<Vehicle>
@@ -217,9 +217,9 @@ function Detail({ siteId, back }: { siteId: SiteId; back: ReactNode }) {
 
           <Section title="Trips today" action={<Link className="text-sm underline underline-offset-2" to="/trips">Trips</Link>}>
             <div className="grid grid-cols-3 gap-3">
-              <StatCard label="Trips started" value={tripsToday.length} />
-              <StatCard label="In progress" value={tripsToday.filter((t) => t.status === "in_progress").length} tone="success" />
-              <StatCard label="Distance" value={fmtKm(kmToday)} />
+              <StatCard label="Trips started" value={tripsToday.length} hint="Trips from this hub started today." />
+              <StatCard label="In progress" value={tripsToday.filter((t) => t.status === "in_progress").length} tone="success" hint="Today's trips still under way." />
+              <StatCard label="Distance" value={fmtKm(kmToday)} hint="Kilometres driven on today's trips so far." />
             </div>
             <ul className="mt-3 space-y-1 text-sm">
               {[...tripsToday].sort((a, b) => b.start - a.start).slice(0, 6).map((t) => (

@@ -20,6 +20,7 @@ import {
   inRange,
   inSite,
   useAttendance,
+  useDevices,
   useFuelData,
   useFuelDays,
   useFuelEvents,
@@ -77,6 +78,7 @@ export function OverviewPage() {
   const fuelEvents = useFuelEvents();
   const wb = useWeighbridge();
   const signals = useSignals();
+  const devices = useDevices();
   const generatedAt = useGeneratedAt();
 
   const go = (page: PageId, path: string) => (role.pages.includes(page) ? () => navigate(path) : undefined);
@@ -122,7 +124,11 @@ export function OverviewPage() {
     [signals, site, range],
   );
   const fuelAlerts = openFuel.filter((s) => FUEL_ALERT_TYPES.has(s.type));
-  const sensorsOffline = openFuel.filter((s) => s.type === "fuel.sensor_offline").length;
+  // Sensors offline right now (not "since the start of the range"): the Fuel & Energy page's count.
+  const sensorsOffline = useMemo(() => {
+    const status = new Map(devices.filter((d) => d.type === "fuel_sensor").map((d) => [d.vehicleId, d.status]));
+    return vehicles.filter((v) => inSite(v.homeSiteId, site) && v.fuelSensorId && fuelData.byVehicle.has(v.id) && status.get(v.id) !== "online").length;
+  }, [devices, vehicles, fuelData, site]);
   const openRefuels = fuelAlerts.filter((s) => s.type === "fuel.refuel").length;
   const openDrops = fuelAlerts.filter((s) => s.type === "fuel.drop").length;
   const openLow = fuelAlerts.filter((s) => s.type === "fuel.low").length;
@@ -198,6 +204,10 @@ export function OverviewPage() {
   const wbOutKg = wbNetKg("outward");
   const wbInKg = wbNetKg("inward");
   const wbSites = sites.filter((s) => s.weighbridge);
+  // Completed outward tickets: one per dispatch trip.
+  const wbDispatched = weighments.filter((w) => w.status === "completed" && w.direction === "outward").length;
+  // Completed inward tickets: the truck unloaded and left empty.
+  const wbUnloaded = weighments.filter((w) => w.status === "completed" && w.direction === "inward").length;
 
   const visibleSignals = useMemo(() => signals.filter((s) => canSeeSignal(role, s) && inSite(s.siteId, site)), [signals, role, site]);
   const needsAction = useMemo(
@@ -323,6 +333,7 @@ export function OverviewPage() {
             icon={<Truck className="size-3.5" aria-hidden />}
             value={fleet.length}
             sub={`${ownFleet} Ardee · ${fleet.length - ownFleet} vendor`}
+            hint="All vehicles in the site filter: Ardee's own and vendors'."
             onClick={go("vehicles", "/vehicles")}
           />
           <StatCard
@@ -330,22 +341,25 @@ export function OverviewPage() {
             icon={<Wifi className="size-3.5" aria-hidden />}
             value={online.length}
             sub={`of ${fitted.length} GPS-fitted (${pct(online.length, fitted.length)}%)`}
+            hint="GPS-fitted vehicles reporting right now."
             tone="success"
             onClick={go("live-map", "/live-map")}
           />
-          <StatCard label="Moving" icon={<Navigation className="size-3.5" aria-hidden />} value={moving.length} sub="on the road now" tone="info" onClick={go("live-map", "/live-map")} />
+          <StatCard label="Moving" icon={<Navigation className="size-3.5" aria-hidden />} value={moving.length} hint="GPS-fitted vehicles driving right now." tone="info" onClick={go("live-map", "/live-map")} />
           <StatCard
             label="Stopped"
             icon={<Pause className="size-3.5" aria-hidden />}
             value={stopped.length + idle.length}
-            sub={idle.length ? `${stopped.length} stopped · ${idle.length} idling, engine on` : `${stopped.length} stopped`}
+            sub={idle.length ? `${stopped.length} stopped · ${idle.length} idle` : `${stopped.length} stopped`}
+            hint="Online but not moving. Idle = engine on."
             onClick={go("live-map", "/live-map")}
           />
           <StatCard
             label="Vehicles Offline"
             icon={<WifiOff className="size-3.5" aria-hidden />}
             value={offline.length}
-            sub={longestOfflineMin > 0 ? `not reporting · longest ${fmtDuration(longestOfflineMin)}` : "not reporting"}
+            sub={longestOfflineMin > 0 ? `longest ${fmtDuration(longestOfflineMin)}` : undefined}
+            hint="GPS-fitted vehicles not reporting right now."
             tone={offline.length ? "danger" : "neutral"}
             onClick={go("vehicles", "/vehicles")}
           />
@@ -356,7 +370,8 @@ export function OverviewPage() {
             label="Total Attendance"
             icon={<CalendarCheck className="size-3.5" aria-hidden />}
             value={<Ratio part={allDrivers.present} whole={allDrivers.scheduled} />}
-            sub={attendanceSub(allDrivers, `${pct(allDrivers.present, allDrivers.scheduled)}% present · ${allDrivers.registered} drivers`)}
+            sub={`${pct(allDrivers.present, allDrivers.scheduled)}% present`}
+            hint={`Fixed + contractual. Drivers checked in or out today, of those scheduled (not on leave or weekly off). ${attendanceSub(allDrivers, `${allDrivers.registered} drivers`)}.`}
             tone="success"
             onClick={go("attendance", "/attendance")}
           />
@@ -364,14 +379,16 @@ export function OverviewPage() {
             label="Fixed Drivers"
             icon={<UserCheck className="size-3.5" aria-hidden />}
             value={<Ratio part={fixedDrivers.present} whole={fixedDrivers.scheduled} />}
-            sub={attendanceSub(fixedDrivers, `${fixedDrivers.registered} drivers`)}
+            sub={`${pct(fixedDrivers.present, fixedDrivers.scheduled)}% present`}
+            hint={`Ardee's own drivers. Drivers checked in or out today, of those scheduled (not on leave or weekly off). ${attendanceSub(fixedDrivers, `${fixedDrivers.registered} drivers`)}.`}
             onClick={go("attendance", "/attendance")}
           />
           <StatCard
             label="Contractual Drivers"
             icon={<Handshake className="size-3.5" aria-hidden />}
             value={<Ratio part={contractDrivers.present} whole={contractDrivers.scheduled} />}
-            sub={attendanceSub(contractDrivers, `${contractDrivers.registered} drivers`)}
+            sub={`${pct(contractDrivers.present, contractDrivers.scheduled)}% present`}
+            hint={`Vendor (third-party) drivers. Drivers checked in or out today, of those scheduled (not on leave or weekly off). ${attendanceSub(contractDrivers, `${contractDrivers.registered} drivers`)}.`}
             onClick={go("attendance", "/attendance")}
           />
         </KpiRow>
@@ -381,33 +398,50 @@ export function OverviewPage() {
             label="Trips"
             icon={<Route className="size-3.5" aria-hidden />}
             value={tripsCompleted + tripsInProgress}
-            sub={`${tripsCompleted} completed · ${tripsInProgress} in progress${tripsCancelled ? ` · ${tripsCancelled} cancelled, not counted` : ""}`}
+            sub={`${tripsCompleted} completed · ${tripsInProgress} in progress`}
+            hint={`Trips started in the range by GPS-fitted Ardee vehicles.${tripsCancelled ? ` ${tripsCancelled} cancelled, not counted.` : ""}`}
             onClick={go("trips", "/trips")}
           />
-          <StatCard label="Distance Travelled" icon={<Gauge className="size-3.5" aria-hidden />} value={fmtKm(distance)} sub="completed and in-progress trips" onClick={go("trips", "/trips")} />
+          <StatCard label="Distance Travelled" icon={<Gauge className="size-3.5" aria-hidden />} value={fmtKm(distance)} hint="Km of completed trips plus the part driven of trips in progress. Same as the Trips page." onClick={go("trips", "/trips")} />
           <StatCard
             label="Fuel Consumed"
             icon={<Droplet className="size-3.5" aria-hidden />}
             value={fmtL(consumedL)}
-            sub={`${consumedL > 0 ? `${fmtNum(sensorKm / consumedL, 2)} km/L · ` : ""}${sensorIds.size} fuel-sensor vehicles`}
+            sub={consumedL > 0 ? `${fmtNum(sensorKm / consumedL, 2)} km/L` : undefined}
+            hint={`Fuel used by the ${sensorIds.size} fuel-sensor vehicles over the range's days. Same as the Fuel & Energy page.`}
             onClick={go("fuel-energy", "/fuel-energy?tab=consumption")}
           />
           <StatCard
             label="Fuel Alerts"
             icon={<Fuel className="size-3.5" aria-hidden />}
             value={fuelAlerts.length}
-            sub={`${openRefuels} refuels (${fmtL(openLitres("refuel"))}) · ${openDrops} drops (${fmtL(openLitres("drop"))}) · ${openLow} low fuel${sensorsOffline ? ` · ${sensorsOffline} sensor${sensorsOffline === 1 ? "" : "s"} offline` : ""}`}
+            sub={`${openRefuels} refuels · ${openDrops} drops · ${openLow} low`}
+            hint={`Open refuel (${fmtL(openLitres("refuel"))}), drop (${fmtL(openLitres("drop"))}) and low-fuel alerts in the range.${sensorsOffline ? ` ${sensorsOffline} fuel sensor${sensorsOffline === 1 ? "" : "s"} offline now.` : ""}`}
             tone={openDrops ? "danger" : fuelAlerts.length ? "warning" : "neutral"}
             onClick={go("fuel-energy", "/fuel-energy?tab=events")}
           />
           <StatCard
-            label="Weighbridge Transactions"
+            label="Weighbridge transactions"
             icon={<Scale className="size-3.5" aria-hidden />}
-            value={wbSites.length ? <Ratio part={fmtTonnes(wbOutKg)} whole={weighments.length} /> : weighments.length}
+            value={
+              wbSites.length ? (
+                <>
+                  {fmtNum(weighments.length)}
+                  <span className="text-muted-foreground text-base font-medium"> / {fmtTonnes(wbOutKg)}</span>
+                </>
+              ) : (
+                weighments.length
+              )
+            }
             sub={
               wbSites.length
-                ? `material out (net) / transactions · ${wbCompleted} completed · ${weighments.length - wbCompleted} open · ${fmtTonnes(wbInKg)} in`
+                ? `${wbCompleted} completed · ${weighments.length - wbCompleted} open`
                 : "no weighbridge here"
+            }
+            hint={
+              wbSites.length
+                ? `Tickets / net weight out, all trucks incl. vendors. ${wbDispatched} loads out; ${fmtTonnes(wbInKg)} in (${wbUnloaded} unloaded).`
+                : undefined
             }
             onClick={go("weighbridge", "/weighbridge?tab=weighments")}
           />
@@ -539,11 +573,15 @@ function Highlighted({ children }: { children: ReactNode }) {
 
 /** "100 / 109": present out of scheduled. */
 /** "100 / 109", or "320 t / 49" when the part is already formatted. */
-function Ratio({ part, whole }: { part: number | string; whole: number }) {
+function Ratio({ part, whole, suffix }: { part: number | string; whole: number; suffix?: string }) {
   return (
     <>
       {typeof part === "number" ? fmtNum(part) : part}
-      <span className="text-muted-foreground text-base font-medium"> / {fmtNum(whole)}</span>
+      <span className="text-muted-foreground text-base font-medium">
+        {" "}
+        / {fmtNum(whole)}
+        {suffix && ` ${suffix}`}
+      </span>
     </>
   );
 }

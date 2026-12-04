@@ -187,12 +187,12 @@ export function WeighbridgePage() {
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <StatCard label="Weighbridge transactions" value={weighments.length} sub={`${completed.length} completed · ${weighments.length - completed.length} in progress`} onClick={() => (setTab("weighments"), setStatus("all"))} />
-          <StatCard label="Material out (net)" value={`${fmtNum(netOut / 1000, 1)} t`} sub="outward, completed" />
-          <StatCard label="Material in (net)" value={`${fmtNum(netIn / 1000, 1)} t`} sub="inward, completed" />
-          <StatCard label="ANPR reads" value={detections.length} sub={`${pct(recognised, detections.length)}% read cleanly`} onClick={() => setTab("detections")} />
-          <StatCard label="Exceptions" value={withExceptions.length + toFix.length} tone={withExceptions.length + toFix.length ? "warning" : "neutral"} sub={`${toFix.length} plates to check`} onClick={() => setTab("exceptions")} />
-          <StatCard label="Unregistered vehicles" value={unregistered.length} tone={unregistered.length ? "danger" : "neutral"} sub="to tag" onClick={() => setTab("exceptions")} />
+          <StatCard label="Weighbridge transactions" value={weighments.length} sub={`${completed.length} completed · ${weighments.length - completed.length} in progress`} hint="Weighments started in the period (first weight taken), at the selected site." onClick={() => (setTab("weighments"), setStatus("all"))} />
+          <StatCard label="Material out (net)" value={`${fmtNum(netOut / 1000, 1)} t`} hint="Net weight of completed outward weighments (gross − tare)." />
+          <StatCard label="Material in (net)" value={`${fmtNum(netIn / 1000, 1)} t`} hint="Net weight of completed inward weighments (gross − tare)." />
+          <StatCard label="ANPR reads" value={detections.length} sub={`${pct(recognised, detections.length)}% read cleanly`} hint="Number-plate camera reads in the period. Clean = recognised with no suggested correction." onClick={() => setTab("detections")} />
+          <StatCard label="Exceptions" value={withExceptions.length + toFix.length} tone={withExceptions.length + toFix.length ? "warning" : "neutral"} sub={`${toFix.length} plates to check`} hint="Weighments with an exception, plus ANPR reads that failed or need a plate correction." onClick={() => setTab("exceptions")} />
+          <StatCard label="Unregistered vehicles" value={unregistered.length} tone={unregistered.length ? "danger" : "neutral"} hint="Distinct plates weighed that aren't in the fleet register. Tag them on the Exceptions tab." onClick={() => setTab("exceptions")} />
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>

@@ -15,6 +15,7 @@ export const SHIFT_HOURS: Record<Shift, { start: number; end: number; label: str
   general: { start: 9, end: 18, label: "General 09:00–18:00" },
   A: { start: 6, end: 14, label: "Shift A 06:00–14:00" },
   B: { start: 14, end: 22, label: "Shift B 14:00–22:00" },
+  D: { start: 6, end: 18, label: "Driver duty 06:00–18:00" },
 };
 
 const LEAVE = 0.04;

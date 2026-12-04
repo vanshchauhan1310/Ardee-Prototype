@@ -220,12 +220,12 @@ export function VehicleDetail() {
         )}
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <StatCard label="Trips" value={rangeTrips.length} sub={`${completedTrips} completed · ${rangeText}`} />
-          <StatCard label="Distance" value={fmtKm(distance)} sub={rangeTrips.length ? `${fmtKm(distance / rangeTrips.length)} per trip` : "no trips"} />
-          <StatCard label="Fuel events" value={fuelVehicle ? ownFuelEvents.length : "–"} sub={fuelVehicle ? `${fmtL(consumedL)} consumed` : "no fuel sensor"} />
-          <StatCard label="Signals" value={ownSignals.length} sub={`${ownSignals.filter((s) => s.status === "open").length} open`} tone={ownSignals.some((s) => s.status === "open") ? "warning" : "neutral"} />
-          <StatCard label="Weighments" value={ownWeighments.length} sub={ownWeighments.length ? `${fmtKg(ownWeighments.reduce((s, w) => s + (w.netKg ?? 0), 0))} net` : "none in range"} />
-          <StatCard label="GPS tracker" value={<span className="text-base">{GPS_LABEL[row.gps]}</span>} tone={GPS_TONE[row.gps]} sub={row.gpsDevice ? row.gpsDevice.id : FITMENT_LABEL[vehicle.fitment]} />
+          <StatCard label="Trips" value={rangeTrips.length} sub={`${completedTrips} completed`} hint={`Trips this vehicle started in ${rangeText}.`} />
+          <StatCard label="Distance" value={fmtKm(distance)} sub={rangeTrips.length ? `${fmtKm(distance / rangeTrips.length)} per trip` : "no trips"} hint="Kilometres driven on those trips (so far, for trips in progress)." />
+          <StatCard label="Fuel events" value={fuelVehicle ? ownFuelEvents.length : "–"} sub={fuelVehicle ? `${fmtL(consumedL)} consumed` : "no fuel sensor"} hint="Fuel-sensor events for this vehicle in the date range. Consumed = litres used." />
+          <StatCard label="Signals" value={ownSignals.length} sub={`${ownSignals.filter((s) => s.status === "open").length} open`} hint="Signals raised on this vehicle in the date range. Open = not yet resolved." tone={ownSignals.some((s) => s.status === "open") ? "warning" : "neutral"} />
+          <StatCard label="Weighments" value={ownWeighments.length} sub={ownWeighments.length ? `${fmtKg(ownWeighments.reduce((s, w) => s + (w.netKg ?? 0), 0))} net` : "none in range"} hint="Weighbridge weighments of this vehicle in the date range, with total net weight." />
+          <StatCard label="GPS tracker" value={<span className="text-base">{GPS_LABEL[row.gps]}</span>} tone={GPS_TONE[row.gps]} sub={row.gpsDevice ? row.gpsDevice.id : FITMENT_LABEL[vehicle.fitment]} hint="Live GPS status now, with the tracker ID (or fitment if there is no tracker)." />
         </div>
 
         <div className="grid gap-4 xl:grid-cols-3">

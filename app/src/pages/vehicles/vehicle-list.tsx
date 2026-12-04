@@ -183,13 +183,13 @@ export function VehicleList() {
       />
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-          <StatCard label="Total fleet" value={rows.length} sub={`${fitted.length} fitted · ${rows.length - fitted.length} without GPS`} active={segment === "all" && status === "all"} onClick={() => tileFilter("all")} />
-          <StatCard label="GPS-fitted" value={fitted.length} tone="info" sub="GPS tracker installed" active={segment === "fitted" && status === "all"} onClick={() => tileFilter("fitted")} />
-          <StatCard label="Ardee, not fitted" value={notFitted.length} sub="no GPS device" active={segment === "not_fitted"} onClick={() => tileFilter("not_fitted")} />
-          <StatCard label="Vendor" value={vendor.length} sub="no GPS (not applicable)" active={segment === "vendor"} onClick={() => tileFilter("vendor")} />
-          <StatCard label="Online" value={online.length} tone="success" sub={`of ${fitted.length} fitted`} active={status === "online"} onClick={() => tileFilter("fitted", "online")} />
-          <StatCard label="Offline" value={offline.length} tone={offline.length ? "danger" : "neutral"} sub={`of ${fitted.length} fitted`} active={status === "offline"} onClick={() => tileFilter("fitted", "offline")} />
-          <StatCard label="Moving" value={moving.length} tone="success" sub={`${online.length - moving.length} stopped / idle`} active={status === "moving"} onClick={() => tileFilter("fitted", "moving")} />
+          <StatCard label="Total fleet" value={rows.length} sub={`${fitted.length} fitted · ${rows.length - fitted.length} without GPS`} hint="All vehicles in the site filter: Ardee's own and vendors'." active={segment === "all" && status === "all"} onClick={() => tileFilter("all")} />
+          <StatCard label="GPS-fitted" value={fitted.length} tone="info" hint="Ardee vehicles with a GPS tracker installed. Only these have a live position." active={segment === "fitted" && status === "all"} onClick={() => tileFilter("fitted")} />
+          <StatCard label="Ardee, not fitted" value={notFitted.length} hint="Ardee-owned vehicles with no GPS device, so no live position." active={segment === "not_fitted"} onClick={() => tileFilter("not_fitted")} />
+          <StatCard label="Vendor" value={vendor.length} hint="Third-party vehicles. GPS doesn't apply; they are only seen at the weighbridge gate." active={segment === "vendor"} onClick={() => tileFilter("vendor")} />
+          <StatCard label="Online" value={online.length} tone="success" sub={`of ${fitted.length} fitted`} hint="GPS-fitted vehicles reporting right now: moving, stopped or idle." active={status === "online"} onClick={() => tileFilter("fitted", "online")} />
+          <StatCard label="Offline" value={offline.length} tone={offline.length ? "danger" : "neutral"} sub={`of ${fitted.length} fitted`} hint="GPS-fitted vehicles not reporting right now." active={status === "offline"} onClick={() => tileFilter("fitted", "offline")} />
+          <StatCard label="Moving" value={moving.length} tone="success" sub={`${online.length - moving.length} stopped / idle`} hint="GPS-fitted vehicles driving right now. Stopped / idle = online but not moving." active={status === "moving"} onClick={() => tileFilter("fitted", "moving")} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

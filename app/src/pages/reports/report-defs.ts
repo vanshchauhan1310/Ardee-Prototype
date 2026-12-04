@@ -2,6 +2,7 @@ import { startOfDay } from "date-fns";
 import { SITES, getSite, type SiteFilter } from "@/config/sites";
 import type { Thresholds } from "@/config/thresholds";
 import { SHIFT_HOURS } from "@/data/attendance";
+import { deviceLastSync, recordExceptions } from "@/pages/attendance/attendance-meta";
 import { formatPlate } from "@/data/plates";
 import { kmSoFar, minutesWithin } from "@/data/trips";
 import type { AttendanceRecord, AttendanceStatus, Device, FuelDay, FuelEvent, Person, Trip, Vehicle, Vendor } from "@/data/types";
@@ -22,6 +23,8 @@ export interface ReportCtx {
   range: DateRange;
   site: SiteFilter;
   now: number;
+  /** When the sample data was generated: an offline device stopped syncing at a fixed time before it. */
+  generatedAt: number;
   vehicles: readonly Vehicle[];
   people: readonly Person[];
   devices: readonly Device[];
@@ -253,7 +256,8 @@ const attendance: ReportDef<AttendanceRecord & { p?: Person }> = {
     return [
       { label: "Person-days rostered", value: rostered.length.toLocaleString("en-IN") },
       { label: "Present", value: `${pct(present.length, rostered.length)}%` },
-      { label: "Exceptions", value: rows.filter((a) => a.status === "missed_check_in" || a.status === "missed_check_out").length },
+      // Missed check-in, missed check-out and device offline (pending sync): doc 5.6 / 5.10, as on the Attendance page.
+      { label: "Exceptions", value: rows.filter((a) => recordExceptions(a).length > 0).length },
     ];
   },
 };
@@ -429,7 +433,7 @@ const hubSummary: ReportDef<HubRow> = {
         presentPct: pct(recs.filter((a) => a.checkIn !== undefined || a.checkOut !== undefined).length, recs.length),
         device: dev?.id ?? "",
         deviceStatus: dev?.status === "online" ? "Online" : "Offline",
-        lastSync: dev ? fmtDateTime(ctx.now - dev.lastSeenMinAgo * 60_000) : "",
+        lastSync: dev ? fmtDateTime(deviceLastSync(dev, ctx.now, ctx.generatedAt)) : "",
         weighments: ctx.wb.weighments.filter((w) => w.siteId === s.id && inRange(w.first.time, ctx.range)).length,
         openSignals: ctx.signals.filter((x) => x.siteId === s.id && x.status === "open").length,
       };

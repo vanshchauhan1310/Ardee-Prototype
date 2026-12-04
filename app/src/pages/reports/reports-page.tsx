@@ -13,6 +13,7 @@ import {
   useDevices,
   useFuelDays,
   useFuelEvents,
+  useGeneratedAt,
   usePeople,
   useSignals,
   useThresholds,
@@ -42,6 +43,7 @@ export function ReportsPage() {
   const wb = useWeighbridge();
   const vendors = useVendors();
   const th = useThresholds();
+  const generatedAt = useGeneratedAt();
   const signals = useMemo(() => allSignals.filter((s) => canSeeSignal(role, s)), [allSignals, role]);
 
   const inventory = useInventory();
@@ -49,9 +51,9 @@ export function ReportsPage() {
   // The nine reports, then the stock reports this role may see.
   const reports: AnyReport[] = useMemo(() => [...REPORTS, ...(STOCK_REPORTS as AnyReport[])].filter((r) => !r.visible || r.visible(role.id)), [role]);
   const report = reports.find((r) => r.id === params.get("report")) ?? reports[0];
-  const ctx: ReportCtx = { range, site, now: now.getTime(), vehicles, people, devices, trips, attendance, fuelEvents, fuelDays, signals, wb, vendors, th, inventory, opsInventory };
+  const ctx: ReportCtx = { range, site, now: now.getTime(), generatedAt, vehicles, people, devices, trips, attendance, fuelEvents, fuelDays, signals, wb, vendors, th, inventory, opsInventory };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => report.rows(ctx), [report, range, site, vehicles, people, devices, trips, attendance, fuelEvents, fuelDays, signals, wb, th, inventory, opsInventory]);
+  const rows = useMemo(() => report.rows(ctx), [report, range, site, generatedAt, vehicles, people, devices, trips, attendance, fuelEvents, fuelDays, signals, wb, th, inventory, opsInventory]);
   const needle = q.trim().toLowerCase();
   const shown = needle ? rows.filter((r) => report.columns.some((c) => String(c.value(r) ?? "").toLowerCase().includes(needle))) : rows;
   const summary = report.summary?.(shown, ctx);

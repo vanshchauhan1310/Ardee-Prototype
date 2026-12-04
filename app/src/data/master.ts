@@ -280,7 +280,7 @@ function buildPeople(vehicles: readonly Vehicle[]): Person[] {
       department: "Logistics",
       role: "Driver",
       hubId: v.homeSiteId,
-      shift: "general",
+      shift: "D",
       weeklyOff: 0,
       mobile: maskedMobile(r),
       isDriver: true,
